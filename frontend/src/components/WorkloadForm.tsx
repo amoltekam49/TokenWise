@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import { modelPricing } from '../data/modelPricing'
 import type { QualityTier, TaskType } from '../data/modelTiers'
@@ -63,8 +62,123 @@ const createWorkload = (id: number): Workload => ({
   batchShare: 20,
 })
 
+// Generate a URL containing the workload information.
+const createShareableUrl = (workloads: Workload[]) => {
+  const reportData = {
+    workloads,
+    createdAt: new Date().toISOString(),
+  }
+
+  const encodedData = btoa(
+    encodeURIComponent(JSON.stringify(reportData)),
+  )
+
+  const url = new URL(window.location.href)
+  url.searchParams.set('report', encodedData)
+
+  return url.toString()
+}
+
+// Restore workloads when someone opens a shared URL.
+const loadSharedWorkloads = (): Workload[] | null => {
+  try {
+    const params = new URLSearchParams(window.location.search)
+    const encodedData = params.get('report')
+
+    if (!encodedData) {
+      return null
+    }
+
+    const decodedData = decodeURIComponent(atob(encodedData))
+    const reportData = JSON.parse(decodedData)
+
+    if (
+      !reportData ||
+      !Array.isArray(reportData.workloads) ||
+      reportData.workloads.length === 0
+    ) {
+      return null
+    }
+
+    return reportData.workloads.map(
+      (saved: Partial<Workload>, index: number) => {
+        const fallback = createWorkload(index + 1)
+
+        const provider =
+          typeof saved.provider === 'string' &&
+          getModels(saved.provider).length > 0
+            ? saved.provider
+            : fallback.provider
+
+        const availableModels = getModels(provider)
+
+        const model =
+          typeof saved.model === 'string' &&
+          availableModels.some((item) => item.name === saved.model)
+            ? saved.model
+            : availableModels[0].name
+
+        const validNumber = (
+          value: unknown,
+          defaultValue: number,
+        ) =>
+          typeof value === 'number' && Number.isFinite(value)
+            ? value
+            : defaultValue
+
+        return {
+          ...fallback,
+          ...saved,
+          id: index + 1,
+          name:
+            typeof saved.name === 'string'
+              ? saved.name
+              : fallback.name,
+          provider,
+          model,
+          requests: validNumber(saved.requests, fallback.requests),
+          inputTokens: validNumber(
+            saved.inputTokens,
+            fallback.inputTokens,
+          ),
+          outputTokens: validNumber(
+            saved.outputTokens,
+            fallback.outputTokens,
+          ),
+          cacheShare: validNumber(
+            saved.cacheShare,
+            fallback.cacheShare,
+          ),
+          batchShare: validNumber(
+            saved.batchShare,
+            fallback.batchShare,
+          ),
+          task:
+            typeof saved.task === 'string'
+              ? saved.task
+              : fallback.task,
+          quality:
+            typeof saved.quality === 'string'
+              ? saved.quality
+              : fallback.quality,
+        }
+      },
+    )
+  } catch (error) {
+    console.error('Could not load shared report:', error)
+    return null
+  }
+}
+
 function WorkloadForm() {
   const [workloads, setWorkloads] = useState<Workload[]>(() => {
+    // Shared URL takes priority over locally saved workloads.
+    const sharedWorkloads = loadSharedWorkloads()
+
+    if (sharedWorkloads) {
+      return sharedWorkloads
+    }
+
     try {
       const savedWorkloads = localStorage.getItem('tokenwise-workloads')
 
@@ -102,6 +216,9 @@ function WorkloadForm() {
   const [analysisResults, setAnalysisResults] =
     useState<AnalysisResult[] | null>(null)
 
+  const [shareUrl, setShareUrl] = useState('')
+  const [shareMessage, setShareMessage] = useState('')
+
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -127,6 +244,8 @@ function WorkloadForm() {
     )
 
     setAnalysisResults(null)
+    setShareUrl('')
+    setShareMessage('')
   }
 
   const addWorkload = () => {
@@ -136,37 +255,44 @@ function WorkloadForm() {
     ])
 
     setAnalysisResults(null)
+    setShareUrl('')
+    setShareMessage('')
   }
 
   // Add a workload extracted by the free local parser.
   const addParsedWorkload = (parsedWorkload: {
-  name: string
-  requests: number
-  inputTokens: number
-  outputTokens: number
-  task: string
-}) => {
-  setWorkloads((current) => {
-    const newWorkload: Workload = {
-      ...createWorkload(current[0]?.id ?? Date.now()),
-      ...parsedWorkload,
-    }
+    name: string
+    requests: number
+    inputTokens: number
+    outputTokens: number
+    task: string
+  }) => {
+    setWorkloads((current) => {
+      const newWorkload: Workload = {
+        ...createWorkload(current[0]?.id ?? Date.now()),
+        ...parsedWorkload,
+      }
 
-    if (current.length === 1 && !current[0].name.trim()) {
-      return [newWorkload]
-    }
+      if (current.length === 1 && !current[0].name.trim()) {
+        return [newWorkload]
+      }
 
-    return [...current, { ...newWorkload, id: Date.now() }]
-  })
+      return [...current, { ...newWorkload, id: Date.now() }]
+    })
 
-  setAnalysisResults(null)
-}
+    setAnalysisResults(null)
+    setShareUrl('')
+    setShareMessage('')
+  }
+
   const removeWorkload = (id: number) => {
     setWorkloads((current) =>
       current.filter((workload) => workload.id !== id),
     )
 
     setAnalysisResults(null)
+    setShareUrl('')
+    setShareMessage('')
   }
 
   const validateWorkloads = () => {
@@ -249,7 +375,6 @@ function WorkloadForm() {
           outputTokens: workload.outputTokens,
         }
 
-        // Original cost without caching, batch pricing, or discount.
         const currentBreakdown = calculateMonthlyCost(
           baseInput,
           {
@@ -258,7 +383,6 @@ function WorkloadForm() {
           },
         )
 
-        // Optimized cost with caching, batch pricing, and 20% discount.
         const optimized = calculateMonthlyCost(
           {
             ...baseInput,
@@ -278,7 +402,6 @@ function WorkloadForm() {
           METERLINE_COMMITTED_USE_DISCOUNT,
         )
 
-        // Recommend alternative models using the same discount.
         const recommendations = recommendModels(
           {
             ...baseInput,
@@ -310,9 +433,43 @@ function WorkloadForm() {
       })
 
       setAnalysisResults(results)
+      setShareUrl('')
+      setShareMessage('')
     } catch (error) {
       console.error('Cost analysis failed:', error)
       alert('Something went wrong while calculating costs.')
+    }
+  }
+
+  // Generate a shareable link and try to copy it.
+  const handleShareReport = async () => {
+    if (!validateWorkloads()) {
+      return
+    }
+
+    try {
+      const url = createShareableUrl(workloads)
+      setShareUrl(url)
+
+      await navigator.clipboard.writeText(url)
+      setShareMessage('Link copied! You can now share your report.')
+    } catch (error) {
+      console.error('Could not copy share link:', error)
+      setShareMessage(
+        'Your link is ready below. Select and copy it manually.',
+      )
+    }
+  }
+
+  const handleCopyShareUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      setShareMessage('Link copied successfully!')
+    } catch (error) {
+      console.error('Could not copy share link:', error)
+      setShareMessage(
+        'Please select the link and copy it manually.',
+      )
     }
   }
 
@@ -335,8 +492,6 @@ function WorkloadForm() {
       0,
     ) ?? 0
 
-  // Round monthly savings to two decimal places.
-  // Annual savings will use this same rounded monthly value.
   const totalSavings =
     Math.round(
       (totalCurrentCost - totalOptimizedCost + Number.EPSILON) * 100,
@@ -351,7 +506,7 @@ function WorkloadForm() {
     }).format(amount)
 
   return (
-    <section className="workload-section">
+    <section className="workload-section" id="analyze">
       <div className="workload-heading">
         <div>
           <span className="section-eyebrow">COST ANALYSIS</span>
@@ -366,7 +521,6 @@ function WorkloadForm() {
         </span>
       </div>
 
-      {/* Free natural-language workload intake */}
       <WorkloadIntake onAddWorkload={addParsedWorkload} />
 
       {workloads.map((workload, index) => (
@@ -423,6 +577,8 @@ function WorkloadForm() {
                   )
 
                   setAnalysisResults(null)
+                  setShareUrl('')
+                  setShareMessage('')
                 }}
               >
                 {providers.map((provider) => (
@@ -700,6 +856,59 @@ function WorkloadForm() {
                 Monthly estimate × 12
               </p>
             </div>
+          </div>
+
+          {/* Share report controls */}
+          <div
+            style={{
+              padding: '20px',
+              border: '1px solid #dbe3ee',
+              borderRadius: '14px',
+              background: '#ffffff',
+              marginBottom: '22px',
+            }}
+          >
+            <h3 style={{ marginTop: 0 }}>Share this report</h3>
+            <p className="field-help">
+              Generate a link that lets someone open these workload
+              details and run the analysis.
+            </p>
+
+            <button
+              type="button"
+              className="primary-button"
+              onClick={handleShareReport}
+            >
+              Generate shareable link
+            </button>
+
+            {shareUrl && (
+              <div style={{ marginTop: '14px' }}>
+                <label className="field">
+                  Shareable report URL
+                  <input
+                    type="text"
+                    readOnly
+                    value={shareUrl}
+                    onFocus={(event) => event.target.select()}
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  className="add-workload-button"
+                  onClick={handleCopyShareUrl}
+                >
+                  Copy link
+                </button>
+              </div>
+            )}
+
+            {shareMessage && (
+              <p className="field-help" role="status">
+                {shareMessage}
+              </p>
+            )}
           </div>
 
           <article
