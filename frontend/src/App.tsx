@@ -1,6 +1,7 @@
 
 import './App.css'
 import WorkloadForm from './components/WorkloadForm'
+import LeadCapture from './components/LeadCapture'
 
 function App() {
   return (
@@ -144,6 +145,8 @@ function App() {
         </section>
 
         <WorkloadForm />
+
+        <LeadCapture />
 
         <section className="bottom-cta">
           <h2>Ready to understand your AI costs?</h2>
