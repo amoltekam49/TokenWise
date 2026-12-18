@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { modelPricing } from '../data/modelPricing'
 import type { QualityTier, TaskType } from '../data/modelTiers'
@@ -9,6 +10,7 @@ import {
   recommendModels,
   type ModelRecommendation,
 } from '../utils/modelRecommender'
+import WorkloadIntake from './WorkloadIntake'
 
 // Meterline's illustrative committed-use discount.
 const METERLINE_COMMITTED_USE_DISCOUNT = 20
@@ -136,6 +138,29 @@ function WorkloadForm() {
     setAnalysisResults(null)
   }
 
+  // Add a workload extracted by the free local parser.
+  const addParsedWorkload = (parsedWorkload: {
+  name: string
+  requests: number
+  inputTokens: number
+  outputTokens: number
+  task: string
+}) => {
+  setWorkloads((current) => {
+    const newWorkload: Workload = {
+      ...createWorkload(current[0]?.id ?? Date.now()),
+      ...parsedWorkload,
+    }
+
+    if (current.length === 1 && !current[0].name.trim()) {
+      return [newWorkload]
+    }
+
+    return [...current, { ...newWorkload, id: Date.now() }]
+  })
+
+  setAnalysisResults(null)
+}
   const removeWorkload = (id: number) => {
     setWorkloads((current) =>
       current.filter((workload) => workload.id !== id),
@@ -340,6 +365,9 @@ function WorkloadForm() {
           {workloads.length} workload{workloads.length > 1 ? 's' : ''}
         </span>
       </div>
+
+      {/* Free natural-language workload intake */}
+      <WorkloadIntake onAddWorkload={addParsedWorkload} />
 
       {workloads.map((workload, index) => (
         <article className="workload-card" key={workload.id}>
