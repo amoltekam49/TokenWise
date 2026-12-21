@@ -9,7 +9,7 @@ function App() {
       <nav className="navbar">
         <a href="/" className="brand">
           <span className="brand-icon">T</span>
-          <span>tokenwise</span>
+          <span>TokenWise</span>
         </a>
 
         <div className="nav-links">
@@ -18,7 +18,7 @@ function App() {
         </div>
 
         <a href="#analyze" className="nav-button">
-          Analyze costs <span>↗</span>
+          Analyze costs <span>&#8599;</span>
         </a>
       </nav>
 
@@ -43,7 +43,7 @@ function App() {
 
             <div className="hero-actions">
               <a href="#analyze" className="primary-button">
-                Analyze my AI costs <span>→</span>
+                Analyze my AI costs <span>&#8594;</span>
               </a>
 
               <a href="#how-it-works" className="secondary-button">
@@ -52,9 +52,9 @@ function App() {
             </div>
 
             <div className="trust-note">
-              <span>✓</span> Free to use
-              <span>✓</span> No login required
-              <span>✓</span> No API key needed
+              <span>&#10003;</span> Free to use
+              <span>&#10003;</span> No login required
+              <span>&#10003;</span> No API key needed
             </div>
           </div>
 
@@ -67,7 +67,7 @@ function App() {
                 <h3>Your monthly AI spend</h3>
               </div>
 
-              <span className="preview-menu">•••</span>
+              <span className="preview-menu">&#8226;&#8226;&#8226;</span>
             </div>
 
             <div className="spend-row">
@@ -89,7 +89,7 @@ function App() {
               <div className="savings-value">$1,040</div>
 
               <span className="savings-caption">
-                Illustrative example · 43.3% reduction
+                Illustrative example &#183; 43.3% reduction
               </span>
             </div>
 
@@ -153,7 +153,7 @@ function App() {
           <p>Start with your current workload. No account required.</p>
 
           <a href="#analyze" className="primary-button">
-            Start your analysis →
+            Start your analysis &#8594;
           </a>
         </section>
       </main>
@@ -161,7 +161,7 @@ function App() {
       <footer>
         <a href="/" className="brand">
           <span className="brand-icon">T</span>
-          <span>tokenwise</span>
+          <span>TokenWise</span>
         </a>
 
         <span>Independent LLM cost analysis.</span>
