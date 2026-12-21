@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { modelPricing } from '../data/modelPricing'
 import type { QualityTier, TaskType } from '../data/modelTiers'
@@ -35,6 +36,11 @@ type AnalysisResult = {
   currentCost: number
   optimized: CostBreakdown
   savings: number
+  savingsBreakdown: {
+    batchSavings: number
+    cachingSavings: number
+    committedUseSavings: number
+  }
   recommendations: ModelRecommendation[]
 }
 
@@ -383,6 +389,42 @@ function WorkloadForm() {
           },
         )
 
+        // Calculate batch pricing separately, without caching or discount.
+        const batchOnly = calculateMonthlyCost(
+          {
+            ...baseInput,
+            batchShare: workload.batchShare,
+          },
+          {
+            inputPricePerMillion: selectedModel.inputPricePerMillion,
+            outputPricePerMillion: selectedModel.outputPricePerMillion,
+            batchInputPricePerMillion:
+              selectedModel.batchInputPricePerMillion,
+            batchOutputPricePerMillion:
+              selectedModel.batchOutputPricePerMillion,
+          },
+        )
+
+        // Calculate caching and batch pricing together, without discount.
+        const cachedAndBatch = calculateMonthlyCost(
+          {
+            ...baseInput,
+            cacheShare: workload.cacheShare,
+            batchShare: workload.batchShare,
+          },
+          {
+            inputPricePerMillion: selectedModel.inputPricePerMillion,
+            outputPricePerMillion: selectedModel.outputPricePerMillion,
+            cachedInputPricePerMillion:
+              selectedModel.cachedInputPricePerMillion,
+            batchInputPricePerMillion:
+              selectedModel.batchInputPricePerMillion,
+            batchOutputPricePerMillion:
+              selectedModel.batchOutputPricePerMillion,
+          },
+        )
+
+        // Final optimized cost includes the illustrative discount.
         const optimized = calculateMonthlyCost(
           {
             ...baseInput,
@@ -421,6 +463,14 @@ function WorkloadForm() {
         const savings =
           currentBreakdown.totalCost - optimized.totalCost
 
+        const savingsBreakdown = {
+          batchSavings:
+            currentBreakdown.totalCost - batchOnly.totalCost,
+          cachingSavings:
+            batchOnly.totalCost - cachedAndBatch.totalCost,
+          committedUseSavings: optimized.committedUseDiscount,
+        }
+
         return {
           workloadName: workload.name,
           provider: workload.provider,
@@ -428,6 +478,7 @@ function WorkloadForm() {
           currentCost: currentBreakdown.totalCost,
           optimized,
           savings,
+          savingsBreakdown,
           recommendations,
         }
       })
@@ -485,10 +536,24 @@ function WorkloadForm() {
       0,
     ) ?? 0
 
+  const totalBatchSavings =
+    analysisResults?.reduce(
+      (total, result) =>
+        total + result.savingsBreakdown.batchSavings,
+      0,
+    ) ?? 0
+
+  const totalCachingSavings =
+    analysisResults?.reduce(
+      (total, result) =>
+        total + result.savingsBreakdown.cachingSavings,
+      0,
+    ) ?? 0
+
   const totalDiscount =
     analysisResults?.reduce(
       (total, result) =>
-        total + result.optimized.committedUseDiscount,
+        total + result.savingsBreakdown.committedUseSavings,
       0,
     ) ?? 0
 
@@ -998,14 +1063,63 @@ function WorkloadForm() {
               </div>
             </div>
 
+            <h4 style={{ margin: '22px 0 12px' }}>
+              Where the estimated savings come from
+            </h4>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gap: '14px',
+              }}
+            >
+              <div>
+                <span className="field-help">Batch pricing impact</span>
+                <h3 style={{ margin: '5px 0' }}>
+                  {formatCurrency(totalBatchSavings)}
+                </h3>
+              </div>
+
+              <div>
+                <span className="field-help">Caching impact</span>
+                <h3 style={{ margin: '5px 0' }}>
+                  {formatCurrency(totalCachingSavings)}
+                </h3>
+              </div>
+
+              <div>
+                <span className="field-help">
+                  Committed-use discount (20%)
+                </span>
+                <h3 style={{ margin: '5px 0' }}>
+                  {formatCurrency(totalDiscount)}
+                </h3>
+              </div>
+
+              <div>
+                <span className="field-help">Total estimated savings</span>
+                <h3
+                  style={{
+                    margin: '5px 0',
+                    color: totalSavings >= 0 ? '#15803d' : '#b45309',
+                  }}
+                >
+                  {formatCurrency(totalSavings)}
+                </h3>
+              </div>
+            </div>
+
             <p className="field-help" style={{ marginBottom: 0 }}>
-              Includes estimated caching, batch processing, and the
-              illustrative 20% Meterline committed-use discount.
-              Discount amount: {formatCurrency(totalDiscount)}.
+              Batch-eligible traffic is separated first. Caching applies
+              only to the remaining normal traffic. The illustrative 20%
+              Meterline committed-use discount is applied once after
+              usage optimizations. Negative impacts are shown as costs
+              rather than being presented as savings.
             </p>
           </article>
 
-          {totalCurrentCost >= 1000 && (
+          {totalSavings > 1000 && (
             <div
               style={{
                 padding: '16px 18px',
@@ -1016,7 +1130,7 @@ function WorkloadForm() {
               }}
             >
               <strong>Worth a closer look: </strong>
-              Your current estimated spend is at least $1,000/month.
+              Your estimated monthly savings exceed $1,000.
               The workload-level recommendations below show potential
               optimization opportunities.
             </div>
@@ -1079,6 +1193,14 @@ function WorkloadForm() {
                 </summary>
 
                 <div style={{ paddingTop: '12px' }}>
+                  <p>
+                    Batch pricing impact:{' '}
+                    {formatCurrency(result.savingsBreakdown.batchSavings)}
+                  </p>
+                  <p>
+                    Caching impact:{' '}
+                    {formatCurrency(result.savingsBreakdown.cachingSavings)}
+                  </p>
                   <p>
                     Standard input cost:{' '}
                     {formatCurrency(result.optimized.inputCost)}
