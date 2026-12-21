@@ -225,6 +225,7 @@ export const modelPricing: ModelPricing[] = [
   // =====================================
   // GROQ
   // Hosted open-weight models.
+  // GPT-OSS models support automatic prompt caching.
   // Qwen entry is a preview model.
   // =====================================
   {
@@ -233,8 +234,9 @@ export const modelPricing: ModelPricing[] = [
     name: 'GPT OSS 120B',
     inputPricePerMillion: 0.33,
     outputPricePerMillion: 0.71,
-    sourceUrl: 'https://console.groq.com/docs/models',
-    pricingChecked: '2026-12-18',
+    cachedInputPricePerMillion: 0.17,
+    sourceUrl: 'https://console.groq.com/docs/model/openai/gpt-oss-120b',
+    pricingChecked: '2026-12-21',
   },
   {
     id: 'groq-gpt-oss-20b',
@@ -242,8 +244,9 @@ export const modelPricing: ModelPricing[] = [
     name: 'GPT OSS 20B',
     inputPricePerMillion: 0.17,
     outputPricePerMillion: 0.36,
-    sourceUrl: 'https://console.groq.com/docs/models',
-    pricingChecked: '2026-12-18',
+    cachedInputPricePerMillion: 0.09,
+    sourceUrl: 'https://console.groq.com/docs/model/openai/gpt-oss-20b',
+    pricingChecked: '2026-12-21',
   },
   {
     id: 'groq-qwen-3.8-27b',
@@ -251,7 +254,7 @@ export const modelPricing: ModelPricing[] = [
     name: 'Qwen 3.8 27B (Preview)',
     inputPricePerMillion: 0.8,
     outputPricePerMillion: 4,
-    sourceUrl: 'https://console.groq.com/docs/models',
-    pricingChecked: '2026-12-18',
+    sourceUrl: 'https://console.groq.com/docs/model/qwen/qwen3.8-27b',
+    pricingChecked: '2026-12-21',
   },
 ]
